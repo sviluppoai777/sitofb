@@ -1,0 +1,128 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  font-family: var(--font-inter), sans-serif;
+}
+
+h1, h2, h3, h4, h5, h6, .font-title {
+  font-family: var(--font-playfair-display), serif;
+}
+
+@layer base {
+  :root {
+    --background: 0 0% 0%; /* Pure Black (#000000) */
+    --foreground: 0 0% 100%; /* Pure White (#FFFFFF) */
+
+    --card: 0 0% 8%; /* Very Dark Gray (#141414) */
+    --card-foreground: 0 0% 100%; /* Pure White */
+
+    --popover: 0 0% 8%; /* Very Dark Gray */
+    --popover-foreground: 0 0% 100%;
+
+    /* Primary is Pure Gold */
+    --primary: 45 100% 51%; /* Pure Gold (#FFD700) */
+    --primary-foreground: 0 0% 0%; /* Black for text on gold buttons */
+    
+    /* Brand color variable */
+    --brand-red: 45 100% 51%; 
+
+    --secondary: 0 0% 15%; /* Dark Gray */
+    --secondary-foreground: 0 0% 100%;
+
+    --muted: 0 0% 12%; /* Slightly lighter black */
+    --muted-foreground: 0 0% 70%; /* Light gray */
+
+    --accent: 45 90% 45%; /* Darker gold for hover/active */
+    --accent-foreground: 0 0% 0%;
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+    
+    --success: 140 35% 45%; 
+    --success-foreground: 0 0% 98%;
+
+    --border: 45 100% 51%;
+    --input: 0 0% 15%;
+    --ring: 45 100% 51%; /* Gold for focus rings */
+
+    --chart-1: 45 100% 51%;
+    --chart-2: 45 90% 45%;
+    --chart-3: 45 80% 40%;
+    --chart-4: 45 70% 35%;
+    --chart-5: 45 60% 30%;
+    --radius: 0.5rem;
+
+    /* Sidebar variables */
+    --sidebar-background: 0 0% 0%; /* Pure Black */
+    --sidebar-foreground: 0 0% 100%;
+    --sidebar-primary: 45 100% 51%;
+    --sidebar-primary-foreground: 0 0% 0%;
+    --sidebar-accent: 45 90% 45%;
+    --sidebar-accent-foreground: 0 0% 0%;
+    --sidebar-border: 45 100% 51%;
+    --sidebar-ring: 45 100% 51%;
+  }
+
+  .dark {
+    /* The dark theme will be the same as the main theme */
+    --background: 0 0% 0%; 
+    --foreground: 0 0% 100%; 
+
+    --card: 0 0% 8%; 
+    --card-foreground: 0 0% 100%;
+
+    --popover: 0 0% 8%; 
+    --popover-foreground: 0 0% 100%; 
+
+    --primary: 45 100% 51%; 
+    --primary-foreground: 0 0% 0%; 
+    
+    --brand-red: 45 100% 51%; 
+
+    --secondary: 0 0% 15%; 
+    --secondary-foreground: 0 0% 100%;
+
+    --muted: 0 0% 12%;
+    --muted-foreground: 0 0% 70%; 
+
+    --accent: 45 90% 45%; 
+    --accent-foreground: 0 0% 0%; 
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+    
+    --success: 140 35% 45%;
+    --success-foreground: 0 0% 98%;
+
+    --border: 45 100% 51%;
+    --input: 0 0% 15%;
+    --ring: 45 100% 51%; 
+    
+    --chart-1: 45 100% 51%;
+    --chart-2: 45 90% 45%;
+    --chart-3: 45 80% 40%;
+    --chart-4: 45 70% 35%;
+    --chart-5: 45 60% 30%;
+
+    /* Sidebar variables for dark mode */
+    --sidebar-background: 0 0% 0%;
+    --sidebar-foreground: 0 0% 100%;
+    --sidebar-primary: 45 100% 51%;
+    --sidebar-primary-foreground: 0 0% 0%;
+    --sidebar-accent: 45 90% 45%;
+    --sidebar-accent-foreground: 0 0% 0%;
+    --sidebar-border: 45 100% 51%;
+    --sidebar-ring: 45 100% 51%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}

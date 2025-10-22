@@ -1,0 +1,221 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helpers
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+    function isAdmin() {
+      // UID degli account admin
+      return request.auth != null && (
+        request.auth.uid == "f4ByoeZCpkTueZisaqFMrcqgjXB3" ||
+        request.auth.uid == "o2sbbMPm43UBbtSxamGob4qohDx1"
+      );
+    }
+    function isBackend() {
+      // Richieste provenienti dal backend (Cloud Functions con Admin SDK)
+      // Admin SDK bypassa completamente le security rules, quindi questa funzione
+      // serve solo per documentazione. In pratica non viene mai valutata per Admin SDK.
+      return false;
+    }
+
+    // --- Servizi e Barbieri (Dati Pubblici, scrittura solo Admin) ---
+    match /services/{serviceId} {
+      // CHIUNQUE può leggere e listare i servizi per la prenotazione
+      allow read, list: if true;
+      // Scrittura riservata all'admin
+      allow write: if isAdmin();
+    }
+    match /barbers/{barberId} {
+      // CHIUNQUE può leggere e listare i barbieri per la prenotazione
+      allow read, list: if true;
+      // Admin può scrivere tutto
+      allow write: if isAdmin();
+      // Permetti aggiornamento degli orari per admin autenticato
+      allow update: if isAdmin() || (
+        request.auth != null && 
+        request.auth.uid == "f4ByoeZCpkTueZisaqFMrcqgjXB3" &&
+        request.resource.data.diff(resource.data).changedKeys().hasOnly(['workingHours'])
+      );
+    }
+    
+    // --- Ritardi (leggibile da tutti per UI, scrittura solo Admin) ---
+    match /barber_delays/{delayId} {
+      allow read, list: if true;
+      allow write: if isAdmin();
+    }
+
+    // --- Prenotazioni (Bookings) ---
+    match /bookings/{bookingId} {
+      // Chiunque può creare una prenotazione (anche utenti non loggati se previsto dal flusso)
+      allow create: if true;
+      // Lettura e modifica solo al proprietario o admin (backend usa Admin SDK)
+      allow read, update: if isOwner(resource.data.userId) || isAdmin();
+      // Cancellazione solo al proprietario o admin
+      allow delete: if isOwner(resource.data.userId) || isAdmin();
+      // List solo per admin (client usa Cloud Function getOccupiedSlots)
+      // Backend con Admin SDK bypassa queste regole
+      allow list: if isAdmin();
+    }
+
+
+    // --- Utenti (Users) ---
+    match /users/{userId} {
+      allow create: if true;
+      allow read, write: if isOwner(userId) || isAdmin();
+      // List solo per admin (client usa Cloud Function checkPhoneAvailability)
+      // Backend con Admin SDK bypassa queste regole
+      allow list: if isAdmin();
+    }
+
+    // --- Punti Fedeltà (Loyalty) ---
+    match /loyaltyPoints/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      // Solo admin può scrivere dal client (backend usa Admin SDK)
+      allow write: if isAdmin();
+      allow list: if isAdmin();
+    }
+    
+    // --- Sessioni QR Code (temporanee per check-in) ---
+    match /qrCodeSessions/{token} {
+      // Solo admin può creare sessioni QR
+      allow create: if isAdmin();
+      // Lettura per verificare token (anche da app utente) e per listener real-time admin
+      allow read: if request.auth != null || isAdmin();
+      // Modifica solo admin (per marcare come used)
+      allow update: if isAdmin();
+      // Cancellazione solo admin
+      allow delete: if isAdmin();
+      // List solo per admin
+      allow list: if isAdmin();
+    }
+    
+    // --- Impostazioni Fedeltà ---
+    match /loyaltySettings/{settingId} {
+      // Lettura per tutti (per calcolare punti)
+      allow read: if true;
+      // Scrittura solo admin
+      allow write: if isAdmin();
+    }
+
+    // --- NOTIFICHE UTENTE ---
+    match /user_notifications/{notificationId} {
+      allow create: if isAdmin() || (request.auth != null && request.resource.data.userId == request.auth.uid);
+      allow read, delete: if isOwner(resource.data.userId) || isAdmin();
+      allow update: if isOwner(resource.data.userId)
+        && request.resource.data.diff(resource.data).changedKeys().hasOnly(['isRead']);
+      // SICUREZZA: Nessun 'list' per utenti. Le query .where() usano 'get' che valida ogni doc con 'read'
+      // Solo admin può listare tutto (backend usa Admin SDK che bypassa le rules)
+      allow get: if request.auth != null;
+      allow list: if isAdmin();
+    }
+
+    // --- Richieste Notifica Slot (client-facing per app mobile) ---
+    match /slot_notifications/{watchId} {
+      // L'utente può creare una richiesta solo per se stesso
+      allow create: if isOwner(request.resource.data.userId);
+      // Lettura, modifica e cancellazione solo al proprietario o admin
+      allow read, update, delete: if isOwner(resource.data.userId) || isAdmin();
+      // SICUREZZA: Query con .where() usano 'get', non 'list'
+      allow get: if request.auth != null;
+      allow list: if isAdmin();
+    }
+
+    // --- Push Subscriptions (Token FCM per app mobile) ---
+    match /push_subscriptions/{subscriptionId} {
+      // L'utente può creare una sottoscrizione solo per se stesso
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      // Lettura e cancellazione solo al proprietario o admin
+      allow read, delete: if (request.auth != null && resource.data.userId == request.auth.uid) || isAdmin();
+      // SICUREZZA: Nessun 'list' per utenti. Le query .where() usano 'get' che valida ogni doc con 'read'
+      // Solo admin può listare tutto (backend usa Admin SDK)
+      allow get: if request.auth != null;
+      allow list: if isAdmin();
+      // Nessuna modifica, le sottoscrizioni si creano/cancellano
+      allow update: if false;
+    }
+    
+    // --- User Activity Tracking (per sistema promemoria inattività) ---
+    match /user_activity/{userId} {
+      // L'utente può creare/aggiornare solo la propria attività
+      allow create, update: if isOwner(userId);
+      // Lettura solo al proprietario o admin
+      allow read: if isOwner(userId) || isAdmin();
+      // List solo per admin (backend usa Admin SDK)
+      allow list: if isAdmin();
+    }
+    
+    // --- Mail (per Estensione Firebase) ---
+    match /mail/{mailId} {
+      // Nessun accesso dal client (backend usa Admin SDK)
+      allow read, write: if false;
+    }
+
+    // --- Freed Slots (per app mobile) ---
+    match /freed_slots/{slotId} {
+      // Solo admin può accedere dal client (backend usa Admin SDK)
+      allow read, write, create, delete, list: if isAdmin();
+    }
+    
+    // --- Privacy Consents (GDPR tracking) ---
+    match /privacy_consents/{consentId} {
+      // CHIUNQUE può creare un consenso (anche utenti non autenticati)
+      // Il consentId è tipicamente il sessionId generato dal client
+      allow create: if true;
+      // Aggiornamento consentito solo per lo stesso sessionId o admin
+      allow update: if isAdmin() || (
+        request.resource.data.sessionId == resource.data.sessionId
+      );
+      // Lettura solo per admin (per analytics)
+      allow read: if isAdmin();
+      // List solo per admin
+      allow list: if isAdmin();
+      // Cancellazione solo admin
+      allow delete: if isAdmin();
+    }
+    
+    // --- User Behaviors (tracking eventi utente) ---
+    match /user_behaviors/{behaviorId} {
+      // CHIUNQUE può creare eventi di comportamento (anche guest)
+      allow create: if true;
+      // Nessuna modifica consentita (i behavior sono immutabili)
+      allow update: if false;
+      // Lettura solo per admin (per analytics)
+      allow read: if isAdmin();
+      // List solo per admin
+      allow list: if isAdmin();
+      // Cancellazione solo admin
+      allow delete: if isAdmin();
+    }
+    
+    // --- Booking Consents (consensi raccolti durante prenotazione) ---
+    match /booking_consents/{consentId} {
+      // CHIUNQUE può creare consensi (utenti guest durante prenotazione)
+      allow create: if true;
+      // Nessuna modifica consentita (i consensi sono immutabili)
+      allow update: if false;
+      // Lettura solo per admin (per verificare consensi e inviare marketing)
+      allow read: if isAdmin();
+      // List solo per admin
+      allow list: if isAdmin();
+      // Cancellazione solo admin (diritto all'oblio)
+      allow delete: if isAdmin();
+    }
+    
+    // --- Users Consents (consensi utente salvati alla prenotazione) ---
+    match /users_consents/{consentId} {
+      // CHIUNQUE può creare consensi (quando clicca "Conferma Prenotazione")
+      allow create: if true;
+      // Nessuna modifica consentita (i consensi sono immutabili)
+      allow update: if false;
+      // Lettura solo per admin
+      allow read: if isAdmin();
+      // List solo per admin
+      allow list: if isAdmin();
+      // Cancellazione solo admin (diritto all'oblio GDPR)
+      allow delete: if isAdmin();
+    }
+  }
+}

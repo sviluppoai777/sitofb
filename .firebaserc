@@ -1,0 +1,16 @@
+{
+  "projects": {
+    "default": "taglio-corto-pfchj",
+    "prod": "taglio-corto-pfchj"
+  },
+  "targets": {
+    "taglio-corto-pfchj": {
+      "hosting": {
+        "swebfb": [
+          "swebfb"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}
