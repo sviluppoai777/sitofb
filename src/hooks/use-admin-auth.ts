@@ -6,7 +6,7 @@ import { onAuthStateChanged, signOut, User } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 
-const ADMIN_UIDS = ['f4ByoeZCpkTueZisaqFMrcqgjXB3', 'o2sbbMPm43UBbtSxamGob4qohDx1'];
+const ADMIN_UIDS = ['FxiyUaTMG7T0EJmT2WjIJeXNxcv1'];
 
 export function useAdminAuth() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);

@@ -9,13 +9,13 @@ export function getAdminApp() {
     // Prova diverse strategie di inizializzazione in ordine di priorità
     
     // 1. Variabili d'ambiente esplicite (sviluppo locale o configurazione custom)
-    if (process.env.FIREBASE_PRIVATE_KEY && process.env.FIREBASE_CLIENT_EMAIL) {
+    if (process.env.ADMIN_PRIVATE_KEY && process.env.ADMIN_CLIENT_EMAIL) {
       console.log('Initializing Firebase Admin with environment variables');
       adminApp = initializeApp({
         credential: cert({
-          projectId: process.env.FIREBASE_PROJECT_ID,
-          clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-          privateKey: process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n')
+          projectId: process.env.ADMIN_PROJECT_ID,
+          clientEmail: process.env.ADMIN_CLIENT_EMAIL,
+          privateKey: process.env.ADMIN_PRIVATE_KEY.replace(/\\n/g, '\n')
         })
       });
     } 
@@ -36,7 +36,7 @@ export function getAdminApp() {
         });
       } catch (e) {
         console.error('Failed to load serviceaccount.json:', e);
-        throw new Error('Firebase Admin SDK non configurato. Aggiungi FIREBASE_PRIVATE_KEY e FIREBASE_CLIENT_EMAIL alle variabili d\'ambiente o assicurati che serviceaccount.json esista.');
+        throw new Error('Firebase Admin SDK non configurato. Aggiungi ADMIN_PRIVATE_KEY e ADMIN_CLIENT_EMAIL alle variabili d\'ambiente o assicurati che serviceaccount.json esista.');
       }
     }
   }

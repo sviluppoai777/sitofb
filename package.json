@@ -3,15 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 3001",
+    "dev": "next dev -p 3080",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "enable:totp": "tsx enable-totp.ts",
     "claim:admin": "tsx scripts/set-admin-claim.ts",
     "create:dev-admin": "tsx scripts/create-dev-admin.ts",
-    "migrate:bookings": "tsx src/scripts/migrate-existing-bookings.ts"
+    "migrate:bookings": "tsx src/scripts/migrate-existing-bookings.ts",
+    "fix:customer-names": "tsx scripts/fix-missing-customer-names.ts",
+    "verify:admin-email": "tsx scripts/verify-admin-email.ts",
+    "fix:coins-names": "tsx scripts/fix-customer-names-coins.ts",
+    "clear:bookings": "node clear-bookings-history.js"
   },
   "dependencies": {
     "@hookform/resolvers": "^4.1.3",
@@ -64,6 +67,7 @@
     "@types/react": "^18",
     "@types/react-dom": "^18",
     "autoprefixer": "^10.4.20",
+    "dotenv": "^17.2.3",
     "firebase-tools": "^14.12.0",
     "postcss": "^8",
     "tailwindcss": "^3.4.1",

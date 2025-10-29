@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { Loader2, LogOut, Users, CalendarDays, Search, Pencil, Trash2, PlusCircle, UserCog, RefreshCw, MoreHorizontal, Check, Globe, Smartphone, ArrowUpDown, History, CalendarIcon, X, Clock, Database, AlertTriangle, Bell, Archive, Users2, Calendar as CalendarViewIcon, Award } from 'lucide-react';
+import { Loader2, LogOut, Users, CalendarDays, Search, Pencil, Trash2, PlusCircle, UserCog, RefreshCw, MoreHorizontal, Check, Globe, Smartphone, ArrowUpDown, History, CalendarIcon, X, Clock, Database, AlertTriangle, Bell, Archive, Users2, Calendar as CalendarViewIcon, Award, Coins } from 'lucide-react';
 import { format, parseISO, isSameDay, addDays, parse as parseTime, addMinutes, getDay } from 'date-fns';
 import { it } from 'date-fns/locale';
 import { useState, useMemo, Suspense, useEffect } from 'react';
@@ -651,8 +651,8 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
               </Button>
               <Button variant="outline" asChild>
                 <Link href="/admin/loyalty">
-                  <Award className="mr-2 h-4 w-4" />
-                  Gestione Punti
+                  <Coins className="mr-2 h-4 w-4" />
+                  Gestione FBCoins
                 </Link>
               </Button>
               <Button variant="default" asChild>

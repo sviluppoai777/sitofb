@@ -27,13 +27,6 @@ const playfairDisplay = PlayfairDisplay({
 
 export const metadata: Metadata = {
   ...generateSEOMetadata(),
-  icons: {
-    icon: [
-      { url: '/apptaglio16.png', sizes: '16x16', type: 'image/png' },
-      { url: '/apptaglio16.png', sizes: '32x32', type: 'image/png' },
-    ],
-    apple: '/apptaglio16.png',
-  },
 };
 
 
@@ -63,7 +56,7 @@ export default function RootLayout({
             </main>
             <footer className="bg-muted/50 text-foreground/80 border-t border-border py-12">
             <div className="container mx-auto px-4">
-              <div className="grid md:grid-cols-3 gap-8 mb-8">
+              <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8 mb-8">
                 <div>
                   <h3 className="text-lg font-semibold font-title text-foreground mb-4">Informative</h3>
                   <ul className="space-y-2 text-sm">
@@ -76,10 +69,19 @@ export default function RootLayout({
                 <div>
                   <h3 className="text-lg font-semibold font-title text-foreground mb-4">Contatti</h3>
                   <ul className="space-y-2 text-sm">
+                    <li>Via G. Contento, 1</li>
+                    <li>70043 Monopoli (BA)</li>
+                    <li>Tel: <a href="tel:+393802427034" className="hover:text-primary hover:underline">380 242 7034</a></li>
                     <li>Email: <a href="mailto:barbertagliocorto@gmail.com" className="hover:text-primary hover:underline">barbertagliocorto@gmail.com</a></li>
-                    <li>PEC: <a href="mailto:tagliocortomonopoli@pec.it" className="hover:text-primary hover:underline">tagliocortomonopoli@pec.it</a></li>
-                    <li>Tel: <a href="tel:+393280096350" className="hover:text-primary hover:underline">+39 328 009 6350</a></li>
                     <li>P.IVA: 06204740721</li>
+                  </ul>
+                </div>
+                <div>
+                  <h3 className="text-lg font-semibold font-title text-foreground mb-4">Orari</h3>
+                  <ul className="space-y-2 text-sm">
+                    <li>Lunedì: Chiuso</li>
+                    <li>Mar - Sab: 08:30 - 19:30</li>
+                    <li>Domenica: Chiuso</li>
                   </ul>
                 </div>
                 <div>

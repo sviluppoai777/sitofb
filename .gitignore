@@ -1,4 +1,10 @@
+serviceaccount.json
 node_modules/
 .firebase/
 .next/
 *.local
+.env
+.env.local
+
+
+

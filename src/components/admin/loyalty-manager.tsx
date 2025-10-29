@@ -11,18 +11,15 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-import { Search, Plus, Minus, Edit, Award, TrendingUp, Users, Gift } from 'lucide-react';
+import { Search, Plus, Minus, Edit, Coins, TrendingUp, Users, Gift } from 'lucide-react';
 import { 
-  getAllLoyaltyCustomers, 
-  searchLoyaltyCustomers,
-  addLoyaltyPoints,
-  redeemLoyaltyPoints,
-  adjustLoyaltyPoints,
-  initializeCustomerLoyalty,
-  getLoyaltySettings,
-  updateLoyaltySettings
-} from '@/lib/loyaltyService';
-import type { LoyaltyPoints, LoyaltySettings } from '@/types';
+  getAllCoinsCustomers, 
+  searchCoinsCustomers,
+  addCoins,
+  redeemCoins,
+  adjustCoins,
+  type CustomerCoinsBalance
+} from '@/lib/coinsService';
 import { format } from 'date-fns';
 import { it } from 'date-fns/locale';
 
@@ -42,7 +39,7 @@ const TIER_NAMES = {
 
 export default function LoyaltyManager() {
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedCustomer, setSelectedCustomer] = useState<LoyaltyPoints | null>(null);
+  const [selectedCustomer, setSelectedCustomer] = useState<CustomerCoinsBalance | null>(null);
   const [isPointsDialogOpen, setPointsDialogOpen] = useState(false);
   const [isSettingsDialogOpen, setSettingsDialogOpen] = useState(false);
   const [pointsAction, setPointsAction] = useState<'add' | 'redeem' | 'adjust'>('add');
@@ -54,23 +51,17 @@ export default function LoyaltyManager() {
 
   // Fetch all customers
   const { data: customers = [], isLoading } = useQuery({
-    queryKey: ['loyaltyCustomers'],
-    queryFn: getAllLoyaltyCustomers
-  });
-
-  // Fetch settings
-  const { data: settings } = useQuery({
-    queryKey: ['loyaltySettings'],
-    queryFn: getLoyaltySettings
+    queryKey: ['coinsCustomers'],
+    queryFn: getAllCoinsCustomers
   });
 
   // Mutations
-  const addPointsMutation = useMutation({
-    mutationFn: ({ userId, points, reason }: { userId: string; points: number; reason: string }) =>
-      addLoyaltyPoints(userId, points, reason),
+  const addCoinsMutation = useMutation({
+    mutationFn: ({ customerId, amount, reason }: { customerId: string; amount: number; reason: string }) =>
+      addCoins(customerId, amount, reason),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['loyaltyCustomers'] });
-      toast({ title: 'Punti aggiunti con successo!' });
+      queryClient.invalidateQueries({ queryKey: ['coinsCustomers'] });
+      toast({ title: 'FBCoins aggiunti con successo!' });
       closePointsDialog();
     },
     onError: (error: Error) => {
@@ -78,12 +69,12 @@ export default function LoyaltyManager() {
     }
   });
 
-  const redeemPointsMutation = useMutation({
-    mutationFn: ({ userId, points, reason }: { userId: string; points: number; reason: string }) =>
-      redeemLoyaltyPoints(userId, points, reason),
+  const redeemCoinsMutation = useMutation({
+    mutationFn: ({ customerId, amount, reason }: { customerId: string; amount: number; reason: string }) =>
+      redeemCoins(customerId, amount, reason),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['loyaltyCustomers'] });
-      toast({ title: 'Punti riscattati con successo!' });
+      queryClient.invalidateQueries({ queryKey: ['coinsCustomers'] });
+      toast({ title: 'FBCoins riscattati con successo!' });
       closePointsDialog();
     },
     onError: (error: Error) => {
@@ -91,12 +82,12 @@ export default function LoyaltyManager() {
     }
   });
 
-  const adjustPointsMutation = useMutation({
-    mutationFn: ({ userId, points, reason }: { userId: string; points: number; reason: string }) =>
-      adjustLoyaltyPoints(userId, points, reason, 'admin'),
+  const adjustCoinsMutation = useMutation({
+    mutationFn: ({ customerId, amount, reason }: { customerId: string; amount: number; reason: string }) =>
+      adjustCoins(customerId, amount, reason),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['loyaltyCustomers'] });
-      toast({ title: 'Punti modificati con successo!' });
+      queryClient.invalidateQueries({ queryKey: ['coinsCustomers'] });
+      toast({ title: 'FBCoins modificati con successo!' });
       closePointsDialog();
     },
     onError: (error: Error) => {
@@ -116,8 +107,8 @@ export default function LoyaltyManager() {
   // Calculate stats
   const stats = {
     totalCustomers: customers.length,
-    totalPoints: customers.reduce((sum, c) => sum + c.points, 0),
-    avgPoints: customers.length > 0 ? Math.round(customers.reduce((sum, c) => sum + c.points, 0) / customers.length) : 0,
+    totalCoins: customers.reduce((sum, c) => sum + c.totalCoins, 0),
+    avgCoins: customers.length > 0 ? Math.round(customers.reduce((sum, c) => sum + c.totalCoins, 0) / customers.length) : 0,
     byTier: {
       bronze: customers.filter(c => c.tier === 'bronze').length,
       silver: customers.filter(c => c.tier === 'silver').length,
@@ -126,7 +117,7 @@ export default function LoyaltyManager() {
     }
   };
 
-  const openPointsDialog = (customer: LoyaltyPoints, action: 'add' | 'redeem' | 'adjust') => {
+  const openPointsDialog = (customer: CustomerCoinsBalance, action: 'add' | 'redeem' | 'adjust') => {
     setSelectedCustomer(customer);
     setPointsAction(action);
     setPointsAmount('');
@@ -154,17 +145,17 @@ export default function LoyaltyManager() {
     }
 
     const payload = {
-      userId: selectedCustomer.userId,
-      points,
+      customerId: selectedCustomer.customerId,
+      amount: points,
       reason: pointsReason
     };
 
     if (pointsAction === 'add') {
-      addPointsMutation.mutate(payload);
+      addCoinsMutation.mutate(payload);
     } else if (pointsAction === 'redeem') {
-      redeemPointsMutation.mutate(payload);
+      redeemCoinsMutation.mutate(payload);
     } else {
-      adjustPointsMutation.mutate({ ...payload, points: pointsAction === 'adjust' ? points : -points });
+      adjustCoinsMutation.mutate(payload);
     }
   };
 
@@ -184,21 +175,21 @@ export default function LoyaltyManager() {
         
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Punti Totali</CardTitle>
-            <Award className="h-4 w-4 text-muted-foreground" />
+            <CardTitle className="text-sm font-medium">FBCoins Totali</CardTitle>
+            <Coins className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats.totalPoints.toLocaleString()}</div>
+            <div className="text-2xl font-bold">{stats.totalCoins.toLocaleString()}</div>
           </CardContent>
         </Card>
         
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Media Punti</CardTitle>
+            <CardTitle className="text-sm font-medium">Media FBCoins</CardTitle>
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats.avgPoints}</div>
+            <div className="text-2xl font-bold">{stats.avgCoins}</div>
           </CardContent>
         </Card>
         
@@ -216,8 +207,8 @@ export default function LoyaltyManager() {
       {/* Main Card */}
       <Card>
         <CardHeader>
-          <CardTitle>Gestione Punti Fedeltà</CardTitle>
-          <CardDescription>Visualizza e gestisci i punti fedeltà dei clienti</CardDescription>
+          <CardTitle>Gestione FBCoins</CardTitle>
+          <CardDescription>Visualizza e gestisci gli FBCoins dei clienti</CardDescription>
         </CardHeader>
         <CardContent>
           {/* Search */}
@@ -240,10 +231,10 @@ export default function LoyaltyManager() {
                 <TableRow>
                   <TableHead>Cliente</TableHead>
                   <TableHead>Contatti</TableHead>
-                  <TableHead>Punti</TableHead>
+                  <TableHead>FBCoins</TableHead>
                   <TableHead>Tier</TableHead>
-                  <TableHead>Totale Guadagnato</TableHead>
-                  <TableHead>Totale Riscattato</TableHead>
+                  <TableHead>Totale FBCoins</TableHead>
+                  <TableHead>FBCoins Bloccati</TableHead>
                   <TableHead className="text-right">Azioni</TableHead>
                 </TableRow>
               </TableHeader>
@@ -258,8 +249,12 @@ export default function LoyaltyManager() {
                   </TableRow>
                 ) : (
                   filteredCustomers.map((customer) => (
-                    <TableRow key={customer.userId}>
-                      <TableCell className="font-medium">{customer.customerName}</TableCell>
+                    <TableRow key={customer.customerId}>
+                      <TableCell className="font-medium">
+                        <div className="flex flex-col gap-1">
+                          <span className="text-base font-semibold">{customer.customerName || 'Nome non disponibile'}</span>
+                        </div>
+                      </TableCell>
                       <TableCell>
                         <div className="text-sm">
                           <div>{customer.customerEmail}</div>
@@ -268,7 +263,7 @@ export default function LoyaltyManager() {
                       </TableCell>
                       <TableCell>
                         <Badge variant="outline" className="font-bold">
-                          {customer.points} pts
+                          {customer.availableCoins} FBC
                         </Badge>
                       </TableCell>
                       <TableCell>
@@ -276,8 +271,8 @@ export default function LoyaltyManager() {
                           {TIER_NAMES[customer.tier]}
                         </Badge>
                       </TableCell>
-                      <TableCell>{customer.totalEarned}</TableCell>
-                      <TableCell>{customer.totalRedeemed}</TableCell>
+                      <TableCell>{customer.totalCoins}</TableCell>
+                      <TableCell>{customer.lockedCoins}</TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
                           <Button
@@ -292,7 +287,7 @@ export default function LoyaltyManager() {
                             size="sm"
                             variant="outline"
                             onClick={() => openPointsDialog(customer, 'redeem')}
-                            disabled={customer.points === 0}
+                            disabled={customer.availableCoins === 0}
                           >
                             <Minus className="h-4 w-4 mr-1" />
                             Riscatta
@@ -321,25 +316,25 @@ export default function LoyaltyManager() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {pointsAction === 'add' && 'Aggiungi Punti'}
-              {pointsAction === 'redeem' && 'Riscatta Punti'}
-              {pointsAction === 'adjust' && 'Modifica Punti'}
+              {pointsAction === 'add' && 'Aggiungi FBCoins'}
+              {pointsAction === 'redeem' && 'Riscatta FBCoins'}
+              {pointsAction === 'adjust' && 'Modifica FBCoins'}
             </DialogTitle>
             <DialogDescription>
-              Cliente: {selectedCustomer?.customerName} - Punti attuali: {selectedCustomer?.points}
+              Cliente: {selectedCustomer?.customerName} - FBCoins disponibili: {selectedCustomer?.availableCoins}
             </DialogDescription>
           </DialogHeader>
           
           <div className="space-y-4">
             <div>
-              <Label htmlFor="points">Punti</Label>
+              <Label htmlFor="points">FBCoins</Label>
               <Input
                 id="points"
                 type="number"
                 min="1"
                 value={pointsAmount}
                 onChange={(e) => setPointsAmount(e.target.value)}
-                placeholder="Inserisci numero di punti"
+                placeholder="Inserisci numero di FBCoins"
               />
             </div>
             

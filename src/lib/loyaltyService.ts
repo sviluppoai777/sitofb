@@ -35,15 +35,13 @@ const DEFAULT_SETTINGS: LoyaltySettings = {
  */
 export async function getLoyaltySettings(): Promise<LoyaltySettings> {
   try {
-    const settingsRef = doc(db, 'loyaltySettings', LOYALTY_SETTINGS_DOC);
-    const settingsSnap = await getDoc(settingsRef);
+    const res = await fetch('/api/loyalty/settings');
+    const data = await res.json();
     
-    if (settingsSnap.exists()) {
-      return settingsSnap.data() as LoyaltySettings;
+    if (data.success) {
+      return data.settings as LoyaltySettings;
     }
     
-    // Create default settings if not exists
-    await setDoc(settingsRef, DEFAULT_SETTINGS);
     return DEFAULT_SETTINGS;
   } catch (error) {
     console.error('Error getting loyalty settings:', error);
@@ -55,8 +53,16 @@ export async function getLoyaltySettings(): Promise<LoyaltySettings> {
  * Update loyalty settings
  */
 export async function updateLoyaltySettings(settings: LoyaltySettings): Promise<void> {
-  const settingsRef = doc(db, 'loyaltySettings', LOYALTY_SETTINGS_DOC);
-  await setDoc(settingsRef, settings);
+  const res = await fetch('/api/loyalty/settings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ settings })
+  });
+  
+  const data = await res.json();
+  if (!data.success) {
+    throw new Error(data.error || 'Failed to update settings');
+  }
 }
 
 /**
@@ -73,14 +79,19 @@ function getCustomerTier(points: number, settings: LoyaltySettings): 'bronze' | 
  * Get all loyalty customers
  */
 export async function getAllLoyaltyCustomers(): Promise<LoyaltyPoints[]> {
-  const loyaltyRef = collection(db, LOYALTY_COLLECTION);
-  const q = query(loyaltyRef, orderBy('points', 'desc'));
-  const snapshot = await getDocs(q);
-  
-  return snapshot.docs.map(doc => ({
-    userId: doc.id,
-    ...doc.data()
-  } as LoyaltyPoints));
+  try {
+    const res = await fetch('/api/loyalty/customers');
+    const data = await res.json();
+    
+    if (data.success) {
+      return data.customers as LoyaltyPoints[];
+    }
+    
+    return [];
+  } catch (error) {
+    console.error('Error getting loyalty customers:', error);
+    return [];
+  }
 }
 
 /**

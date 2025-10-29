@@ -1,11 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/lib/server/firebaseAdmin';
+import { verifyAuth } from '@/lib/server/auth-utils';
 import { FieldValue } from 'firebase-admin/firestore';
 
 export async function POST(req: NextRequest) {
   try {
+    // Verifica autenticazione utente
+    const authResult = await verifyAuth(req);
+    if (!authResult.authenticated) {
+      return NextResponse.json({ 
+        error: authResult.error,
+        details: 'Devi effettuare il login per scansionare il QR'
+      }, { status: authResult.status });
+    }
+
     const body = await req.json();
-    console.log('QR Scan request body:', body);
+    console.log('QR Scan request by user:', authResult.uid);
     
     const { token, userId } = body;
 
@@ -23,6 +33,15 @@ export async function POST(req: NextRequest) {
         error: 'Utente non autenticato',
         details: 'Devi effettuare il login per scansionare il QR'
       }, { status: 400 });
+    }
+
+    // Verifica che l'userId nel body corrisponda all'utente autenticato
+    if (userId !== authResult.uid) {
+      console.log('User ID mismatch in auth:', { bodyUserId: userId, authUserId: authResult.uid });
+      return NextResponse.json({ 
+        error: 'Errore di autenticazione',
+        details: 'L\'utente autenticato non corrisponde all\'utente richiesto'
+      }, { status: 403 });
     }
 
     console.log('Scanning QR with token:', token, 'for user:', userId);
@@ -77,97 +96,54 @@ export async function POST(req: NextRequest) {
 
     console.log('All checks passed, processing transaction...');
 
-    // Esegui transazione atomica
-    const result = await adminDb.runTransaction(async (transaction) => {
-      // Verifica appuntamento
-      const appointmentRef = adminDb.collection('bookings').doc(qrSession.appointmentId);
-      const appointmentSnap = await transaction.get(appointmentRef);
+    // Verifica appuntamento e segna come utilizzato
+    const appointmentRef = adminDb.collection('bookings').doc(qrSession.appointmentId);
+    const appointmentSnap = await appointmentRef.get();
 
-      if (!appointmentSnap.exists) {
-        throw new Error('Appuntamento non trovato');
-      }
+    if (!appointmentSnap.exists) {
+      return NextResponse.json({ 
+        error: 'Appuntamento non trovato',
+        details: 'L\'appuntamento associato al QR non esiste più'
+      }, { status: 404 });
+    }
 
-      const appointment = appointmentSnap.data()!;
+    const appointment = appointmentSnap.data()!;
 
-      if (appointment.loyaltyPointClaimed) {
-        throw new Error('Punto fedeltà già rivendicato');
-      }
+    if (appointment.loyaltyPointClaimed) {
+      return NextResponse.json({ 
+        error: 'Punto fedeltà già rivendicato',
+        details: 'Questo appuntamento ha già ricevuto i coins'
+      }, { status: 400 });
+    }
 
-      if (appointment.userId !== userId) {
-        throw new Error('Appuntamento non appartiene a questo utente');
-      }
+    if (appointment.userId !== userId) {
+      return NextResponse.json({ 
+        error: 'Appuntamento non appartiene a questo utente',
+        details: 'Mismatch tra utente autenticato e appuntamento'
+      }, { status: 403 });
+    }
 
-      // Segna appuntamento come utilizzato
-      transaction.update(appointmentRef, {
-        loyaltyPointClaimed: true,
-        loyaltyClaimedAt: FieldValue.serverTimestamp()
-      });
+    // Importa il servizio coins
+    const { addCoinsForVisit } = await import('@/lib/server/coinsService');
 
-      // Ottieni o crea account fedeltà
-      const loyaltyRef = adminDb.collection('loyaltyPoints').doc(userId);
-      const loyaltySnap = await transaction.get(loyaltyRef);
+    // Aggiungi coins per la visita (gestisce tutto: transazione, saldo, leaderboard)
+    const coinsResult = await addCoinsForVisit(
+      userId,
+      qrSession.appointmentId,
+      appointment.userName,
+      appointment.userEmail,
+      appointment.userPhone
+    );
 
-      let currentPoints = 0;
-      let currentTotalEarned = 0;
-      let currentHistory: any[] = [];
+    // Segna appuntamento come utilizzato
+    await appointmentRef.update({
+      loyaltyPointClaimed: true,
+      loyaltyClaimedAt: FieldValue.serverTimestamp()
+    });
 
-      if (loyaltySnap.exists) {
-        const loyaltyData = loyaltySnap.data()!;
-        currentPoints = loyaltyData.points || 0;
-        currentTotalEarned = loyaltyData.totalEarned || 0;
-        currentHistory = loyaltyData.history || [];
-      }
-
-      // Crea transazione fedeltà
-      const loyaltyTransaction = {
-        id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-        type: 'qr_checkin',
-        points: 1,
-        reason: 'Check-in QR completato',
-        appointmentId: qrSession.appointmentId,
-        createdAt: new Date(),
-        qrToken: token
-      };
-
-      const newPoints = currentPoints + 1;
-      const newTotalEarned = currentTotalEarned + 1;
-
-      // Calcola tier
-      let tier: 'bronze' | 'silver' | 'gold' | 'platinum' = 'bronze';
-      if (newPoints >= 500) tier = 'platinum';
-      else if (newPoints >= 300) tier = 'gold';
-      else if (newPoints >= 100) tier = 'silver';
-
-      // Aggiorna o crea account fedeltà
-      if (loyaltySnap.exists) {
-        transaction.update(loyaltyRef, {
-          points: newPoints,
-          totalEarned: newTotalEarned,
-          tier,
-          lastUpdated: FieldValue.serverTimestamp(),
-          history: FieldValue.arrayUnion(loyaltyTransaction)
-        });
-      } else {
-        transaction.set(loyaltyRef, {
-          customerName: appointment.userName,
-          customerEmail: appointment.userEmail,
-          customerPhone: appointment.userPhone,
-          points: newPoints,
-          totalEarned: newTotalEarned,
-          totalRedeemed: 0,
-          tier,
-          lastUpdated: FieldValue.serverTimestamp(),
-          history: [loyaltyTransaction]
-        });
-      }
-
-      // Segna QR come usato
-      const qrRef = adminDb.collection('qrCodeSessions').doc(token);
-      transaction.update(qrRef, {
-        used: true
-      });
-
-      return { newPoints, tier };
+    // Segna QR come usato
+    await adminDb.collection('qrCodeSessions').doc(token).update({
+      used: true
     });
 
     // NON eliminare subito - lascia che il listener rilevi il cambiamento
@@ -181,13 +157,16 @@ export async function POST(req: NextRequest) {
       }
     }, 5000); // 5 secondi di ritardo
 
-    console.log('Transaction completed successfully:', result);
+    console.log('Coins transaction completed successfully:', coinsResult);
 
     return NextResponse.json({
       success: true,
-      message: 'Punto fedeltà assegnato!',
-      totalPoints: result.newPoints,
-      tier: result.tier
+      message: 'FB Coins assegnati!',
+      coinsAdded: coinsResult.coinsAdded,
+      totalCoins: coinsResult.totalCoins,
+      availableCoins: coinsResult.availableCoins,
+      tier: coinsResult.tier,
+      visitNumber: coinsResult.visitNumber
     });
 
   } catch (error: any) {

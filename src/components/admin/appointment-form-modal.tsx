@@ -535,6 +535,8 @@ export default function AppointmentFormModal({
                         <FormControl>
                           <Input
                             type="date"
+                            min="1900-01-01"
+                            max="2100-12-31"
                             value={form.watch('recurrenceStartDate') ? format(form.watch('recurrenceStartDate') as Date, 'yyyy-MM-dd') : ''}
                             onChange={(e) => {
                               const dateValue = e.target.value;
@@ -575,6 +577,7 @@ export default function AppointmentFormModal({
                               }
                             }}
                             min={form.watch('recurrenceStartDate') ? format(form.watch('recurrenceStartDate') as Date, 'yyyy-MM-dd') : undefined}
+                            max="2100-12-31"
                             className="w-full"
                           />
                         </FormControl>

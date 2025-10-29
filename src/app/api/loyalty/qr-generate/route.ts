@@ -1,13 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/lib/server/firebaseAdmin';
+import { verifyAdminAuth } from '@/lib/server/auth-utils';
 import crypto from 'crypto';
 
 const QR_EXPIRY_MINUTES = 1;
 
 export async function POST(req: NextRequest) {
   try {
+    // Verifica autenticazione admin
+    const authResult = await verifyAdminAuth(req);
+    if (!authResult.authenticated) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status });
+    }
+
     const { appointmentId } = await req.json();
-    console.log('QR Generate request for appointmentId:', appointmentId);
+    console.log('QR Generate request for appointmentId:', appointmentId, 'by admin:', authResult.uid);
 
     if (!appointmentId) {
       return NextResponse.json({ error: 'appointmentId richiesto' }, { status: 400 });

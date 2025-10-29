@@ -11,6 +11,9 @@ const nextConfig: NextConfig = {
     // ⚠️ Temporarily ignore ESLint errors for deployment
     ignoreDuringBuilds: true,
   },
+  images: {
+    unoptimized: true,
+  },
   /* config options here */
 };
 
